@@ -4,4 +4,4 @@ project(common C)
 set(CMAKE_C_STANDARD 11)
 
 add_library(common INTERFACE)
-target_include_directories(common PUBLIC include/)
+target_include_directories(common INTERFACE include/)
