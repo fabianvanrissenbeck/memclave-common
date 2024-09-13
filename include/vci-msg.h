@@ -3,8 +3,11 @@
 #ifndef COMMON_VCI_H
 #define COMMON_VCI_H
 
+#ifndef COMMON_VCI_PREVENT_INCLUDES
 #include <stdint.h>
 #include <stddef.h>
+#include <string.h>
+#endif
 
 #define VCI_SOCKET_NAME "/tmp/vci.sock"
 
@@ -19,6 +22,8 @@ typedef enum vci_msg_type {
     VCI_OK,
     /** check whether a given rank is present */
     VCI_PRESENT,
+    /** response to VCI_PRESENT */
+    VCI_IS_PRESENT,
     /** set up the MUX for host access */
     VCI_ACQ_MUX,
     /** set up the MUX for DPU access */
@@ -45,5 +50,23 @@ _Static_assert(offsetof(vci_msg, ci_nr) == 1, "ci_msg incorrectly ordered");
 _Static_assert(offsetof(vci_msg, done_bits) == 2, "ci_msg incorrectly ordered");
 _Static_assert(offsetof(vci_msg, fault_bits) == 3, "ci_msg incorrectly ordered");
 _Static_assert(offsetof(vci_msg, rank_nr) == 4, "ci_msg incorrectly ordered");
+
+static inline uint64_t vci_msg_to_qword(vci_msg msg) {
+    uint64_t res;
+
+    _Static_assert(sizeof(msg) == sizeof(res), "vci_msg packed incorrectly");
+    memcpy(&res, &msg, sizeof(msg));
+
+    return res;
+}
+
+static inline vci_msg vci_msg_from_qword(uint64_t word) {
+    vci_msg res;
+
+    _Static_assert(sizeof(word) == sizeof(res), "vci_msg packed incorrectly");
+    memcpy(&res, &word, sizeof(word));
+
+    return res;
+}
 
 #endif
