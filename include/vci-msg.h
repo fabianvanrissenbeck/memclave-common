@@ -4,6 +4,7 @@
 #define COMMON_VCI_H
 
 #ifndef COMMON_VCI_PREVENT_INCLUDES
+#include <stdio.h>
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
@@ -67,6 +68,36 @@ static inline vci_msg vci_msg_from_qword(uint64_t word) {
     memcpy(&res, &word, sizeof(word));
 
     return res;
+}
+
+static inline void vci_msg_to_string(vci_msg msg, char buf[120]) {
+    static const char* type_to_string[] = {
+        "VCI_MSG_ERR",
+        "VCI_SYS_ERR",
+        "VCI_ERR",
+        "VCI_OK",
+        "VCI_PRESENT",
+        "VCI_IS_PRESENT",
+        "VCI_ACQ_MUX",
+        "VCI_REL_MUX",
+        "VCI_STATUS",
+        "VCI_GET_STATUS",
+        "VCI_RST_DPUS",
+    };
+
+    if (msg.type >= VCI_MSG_ERR && msg.type <= VCI_RST_DPUS) {
+        snprintf(
+            buf, 120,
+            "{ .type = %s, .ci_nr = %u, .done_bits = %02x, .fault_bits = %02x, .rank_nr = %02u }",
+            type_to_string[msg.type - VCI_MSG_ERR], msg.ci_nr, msg.done_bits, msg.fault_bits, msg.rank_nr
+        );
+    } else {
+        snprintf(
+            buf, 120,
+            "{ .type = %d, .ci_nr = %u, .done_bits = %02x, .fault_bits = %02x, .rank_nr = %02u }",
+            msg.type, msg.ci_nr, msg.done_bits, msg.fault_bits, msg.rank_nr
+        );
+    }
 }
 
 #endif
