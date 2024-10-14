@@ -3,6 +3,8 @@
 
 #include "aes.h"
 
+#include <stddef.h>
+
 typedef enum msg_type {
     // begin unauthenticated host issued messages
     MSG_NOP = 0x0,
@@ -21,54 +23,35 @@ typedef enum msg_type {
     MSG_PONG,
 } msg_type;
 
+/**
+ * Header of all messages transmitted between DPU and host. This header is usually
+ * authenticated. Unused fields must be set to zero.
+ */
 typedef struct msg_header {
-    uint32_t type;
-    uint32_t size;
+    /** type of the message, must be a value from msg_type */
+    uint64_t type;
+    /** MAC of the msg_header structure, set to zero when calculating the MAC. */
     uint64_t mac;
+    /** optional data which may be encrypted depending on the message type */
+    union {
+        uint64_t ping;
+        aes_block otp;
+        aes_block key;
+        struct {
+            aes_block key;
+            aes_block nonce;
+            aes_block otp;
+        } change_key;
+        struct {
+            uint32_t size;
+            uint32_t target;
+            uint64_t data_mac;
+        } copy;
+    } opt;
 } msg_header;
 
-_Static_assert(sizeof(msg_header) == 16, "size of msg_header must be the same as in the linker script");
-
-typedef struct msg_copy_decrypt_header {
-    uint32_t size;
-    uint32_t target;
-    /* copy_decrypt carries a separate mac, so that we can verify the integrity of the command
-     * before we have to move any data in MRAM. Otherwise we would have to copy a very large
-     * buffer, which we cannot recover from in case of verification failure. */
-    uint64_t mac;
-} msg_copy_decrypt_header;
-
-typedef union msg_data {
-    struct {
-        aes_block otp;
-    } init;
-    struct {
-        aes_block key;
-    } set_key;
-    struct {
-        aes_block key;
-        aes_block nonce;
-        aes_block otp;
-    } change_key;
-    struct {
-        uint64_t data;
-    } ping;
-    struct {
-        uint64_t data;
-    } pong;
-    struct {
-        /* the header is encrypted as if it was the payload - the data is encrypted
-         * in a separate step */
-        msg_copy_decrypt_header header;
-        uint64_t data[];
-    } copy_decrypt;
-    struct {
-        uint32_t size;
-        uint32_t target;
-    } copy_encrypt;
-} msg_data;
-
-_Static_assert(sizeof(msg_data) < 0x2000000 - sizeof(msg_header), "msg_data is larger than public mram segment");
-_Static_assert(_Alignof(msg_data) == _Alignof(uint64_t), "msg_data should have the same alignment as uint64_t");
+_Static_assert(sizeof(msg_header) == 64, "size of msg_header must be the same as in the linker script");
+_Static_assert(_Alignof(msg_header) % 8 == 0, "msg_header must be 8-byte aligned");
+_Static_assert(_Alignof(((msg_header*) 0)->opt) % 8 == 0, "optional data must be 8-byte aligned for decryption");
 
 #endif
