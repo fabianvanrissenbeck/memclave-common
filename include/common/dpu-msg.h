@@ -29,7 +29,13 @@ typedef enum msg_type {
  */
 typedef struct msg_header {
     /** type of the message, must be a value from msg_type */
-    uint64_t type;
+    uint32_t type;
+    /**
+     * ID of the DPU - used to create a unique nonce for each DPU. Zero for unauthenticated messages.
+     * Some messages are broadcast, in that case all DPUs get the same value for in.
+     */
+    uint16_t id_in;
+    uint16_t id_out;
     /** MAC of the msg_header structure, set to zero when calculating the MAC. */
     uint64_t mac;
     /** optional data which may be encrypted depending on the message type */
