@@ -34,7 +34,9 @@ typedef struct msg_header {
      * ID of the DPU - used to create a unique nonce for each DPU. Zero for unauthenticated messages.
      * Some messages are broadcast, in that case all DPUs get the same value for in.
      */
+    __attribute__((deprecated("sending DPU ids this way can be exploited")))
     uint16_t id_in;
+    __attribute__((deprecated("sending DPU ids this way can be exploited")))
     uint16_t id_out;
     /** MAC of the msg_header structure, set to zero when calculating the MAC. */
     uint64_t mac;
@@ -45,7 +47,16 @@ typedef struct msg_header {
         aes_block key;
         struct {
             aes_block key;
-            aes_block nonce;
+            union {
+                // we use the lowest two bytes for the dpu_id
+                // these are never used within the nonce, because
+                // aes_ccm only supports nonces up to 13 bytes
+                aes_block nonce;
+                struct {
+                    uint8_t pad[14];
+                    uint16_t dpu_id;
+                };
+            };
             aes_block otp;
         } change_key;
         struct {
