@@ -29,8 +29,11 @@ typedef enum msg_type {
  */
 typedef struct msg_header {
     /** type of the message, must be a value from msg_type */
-    uint32_t type;
-    uint32_t is_broadcast;
+    uint16_t type;
+    /** If true, zero is used instead of the DPUs ID. */
+    uint16_t is_broadcast;
+    /** message count used while encrypting the message */
+    uint32_t count;
     /** MAC of the msg_header structure, set to zero when calculating the MAC. */
     uint64_t mac;
     /** optional data which may be encrypted depending on the message type */
