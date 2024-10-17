@@ -30,14 +30,7 @@ typedef enum msg_type {
 typedef struct msg_header {
     /** type of the message, must be a value from msg_type */
     uint32_t type;
-    /**
-     * ID of the DPU - used to create a unique nonce for each DPU. Zero for unauthenticated messages.
-     * Some messages are broadcast, in that case all DPUs get the same value for in.
-     */
-    __attribute__((deprecated("sending DPU ids this way can be exploited")))
-    uint16_t id_in;
-    __attribute__((deprecated("sending DPU ids this way can be exploited")))
-    uint16_t id_out;
+    uint32_t is_broadcast;
     /** MAC of the msg_header structure, set to zero when calculating the MAC. */
     uint64_t mac;
     /** optional data which may be encrypted depending on the message type */
@@ -59,6 +52,12 @@ typedef struct msg_header {
             };
             aes_block otp;
         } change_key;
+        /**
+         * If type is COPY_ENCRYPT, encrypt data in target and move it to g_msg_data.
+         * If type is COPY_DECRYPT, decrypt data in g_msg_data and move it to target.
+         * The data_mac is computed independently of the other mac. This way we can avoid
+         * unauthorized data transfers.
+         */
         struct {
             uint32_t size;
             uint32_t target;
