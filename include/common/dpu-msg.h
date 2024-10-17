@@ -64,6 +64,7 @@ typedef struct msg_header {
         struct {
             uint32_t size;
             uint32_t target;
+            uint32_t count;
             uint64_t data_mac;
         } copy;
     } opt;
