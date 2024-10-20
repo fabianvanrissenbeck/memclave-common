@@ -16,6 +16,7 @@ typedef enum msg_type {
 
     MSG_COPY_DECRYPT,
     MSG_COPY_ENCRYPT,
+    MSG_BEGIN_COMPUTE,
 
     // begin DPU issued messages
     MSG_ACK = 0x100,
@@ -67,6 +68,11 @@ typedef struct msg_header {
             uint32_t count;
             uint64_t data_mac;
         } copy;
+        struct {
+            uint32_t model;
+            uint32_t data;
+            uint32_t data_sz;
+        } compute;
     } opt;
 } msg_header;
 
