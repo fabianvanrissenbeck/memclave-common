@@ -69,9 +69,10 @@ typedef struct msg_header {
             uint64_t data_mac;
         } copy;
         struct {
-            uint32_t model;
-            uint32_t data;
+            uint32_t model_addr;
+            uint32_t data_addr;
             uint32_t data_sz;
+            uint32_t output_addr;
         } compute;
     } opt;
 } msg_header;
