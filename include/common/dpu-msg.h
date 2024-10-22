@@ -6,17 +6,25 @@
 #include <stddef.h>
 
 typedef enum msg_type {
-    // begin unauthenticated host issued messages
     MSG_NOP = 0x0,
-    MSG_INIT,
+
+    // begin unauthenticated client issued messages
     MSG_SET_KEY,
     MSG_CHANGE_KEY,
-    // begin authenticated host issued messages
+    // begin authenticated client issued messages
     MSG_PING = 0x10,
 
     MSG_COPY_DECRYPT,
     MSG_COPY_ENCRYPT,
     MSG_BEGIN_COMPUTE,
+
+    // begin client to router issued messages
+    MSG_ALLOC_RANKS = 0x30,
+    MSG_DEALLOC_RANKS,
+    MSG_FLUSH_QUEUE,
+
+    // begin router to client issued messages
+    MSG_ALLOCATED,
 
     // begin DPU issued messages
     MSG_ACK = 0x40,
@@ -88,6 +96,13 @@ typedef struct msg_header {
          * unauthorized data transfers.
          */
         struct {
+            /**
+             * ID passed from client to router, which identifies a shared memory object used to
+             * pass the data belonging to this header. This avoids having to send large buffers
+             * through a unix socket. The sender must ensure that the router has access rights
+             * to the shared memory object.
+             */
+            uint32_t shm_id;
             uint32_t size;
             uint32_t target;
             uint32_t count;
@@ -99,6 +114,17 @@ typedef struct msg_header {
             uint32_t data_sz;
             uint32_t output_addr;
         } compute;
+        /** payload for router control messages */
+        struct {
+            /** used for allocation and deallocation requests, selected by the client, ideally random */
+            aes_block client_secret;
+            union {
+                /** for allocation */
+                unsigned nr_ranks;
+                /** for deallocation, flushing, alloc acknowledgement */
+                uint64_t map;
+            };
+        } control;
     } opt;
 } msg_header;
 
