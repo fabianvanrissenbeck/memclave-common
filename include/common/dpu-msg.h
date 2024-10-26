@@ -4,6 +4,7 @@
 #include "aes.h"
 
 #include <stddef.h>
+#include <stdbool.h>
 
 typedef enum msg_type {
     MSG_NOP = 0x0,
