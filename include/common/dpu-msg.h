@@ -38,26 +38,27 @@ typedef enum msg_type {
  * [8-19]   Sender ID
  * [20-31]  Receiver ID
  */
-typedef uint32_t msg_header_param;
-
-static inline msg_type msg_make_param(msg_type type, bool bcast, uint16_t sender, uint16_t receiver) {
-    return (uint32_t) type | (uint32_t) bcast << 7 | (uint32_t) (sender & 0x3FF) << 8 | (uint32_t) (receiver & 0x3FF) << 20;
-}
+typedef struct msg_header_param {
+    uint32_t type : 7,
+             bcast : 1,
+             sender_id : 12,
+             receiver_id : 12;
+} msg_header_param;
 
 static inline msg_type msg_get_type(msg_header_param p) {
-    return p & 0x7F;
+    return p.type;
 }
 
 static inline bool msg_get_bcast(msg_header_param p) {
-    return p >> 7 & 1;
+    return p.bcast;
 }
 
 static inline uint16_t msg_get_sender_id(msg_header_param p) {
-    return p >> 8 & 0x3FF;
+    return p.sender_id;
 }
 
 static inline uint16_t msg_get_receiver_id(msg_header_param p) {
-    return p >> 20 & 0x3FF;
+    return p.receiver_id;
 }
 
 /**
@@ -96,13 +97,6 @@ typedef struct msg_header {
          * unauthorized data transfers.
          */
         struct {
-            /**
-             * ID passed from client to router, which identifies a shared memory object used to
-             * pass the data belonging to this header. This avoids having to send large buffers
-             * through a unix socket. The sender must ensure that the router has access rights
-             * to the shared memory object.
-             */
-            uint32_t shm_id;
             uint32_t size;
             uint32_t target;
             uint32_t count;
@@ -116,8 +110,6 @@ typedef struct msg_header {
         } compute;
         /** payload for router control messages */
         struct {
-            /** used for allocation and deallocation requests, selected by the client, ideally random */
-            aes_block client_secret;
             union {
                 /** for allocation */
                 unsigned nr_ranks;
