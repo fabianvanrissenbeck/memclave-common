@@ -64,6 +64,8 @@ static channel* channel_init(const char* self_name, const char* conn_name) {
         return NULL;
     }
 
+    unlink(self_name);
+
     if (bind(sock, (const struct sockaddr*) &self_addr, sizeof(self_addr)) < 0) {
         perror("cannot bind to address");
 
@@ -109,6 +111,54 @@ static bool channel_can_receive(channel* chan) {
 }
 
 /**
+ * @brief transmit data over the channel including a buffer referred to by fd
+ * @param hdr message header to transmit
+ * @param fd file descriptor send as control message - will be closed when returning
+ * @returns 0 on success or a negative value on failure
+ */
+static int channel_send_fd(channel* chan, msg_header hdr, int fd) {
+    struct msghdr msg_hdr = {
+        .msg_name = &chan->conn_addr,
+        .msg_namelen = sizeof(chan->conn_addr),
+        .msg_iov = &(struct iovec) {
+            .iov_base = &hdr,
+            .iov_len = sizeof(hdr)
+        },
+        .msg_iovlen = 1,
+    };
+
+    uint8_t cmsg_buf[CMSG_SPACE(sizeof(fd))];
+    struct cmsghdr* cmsg_hdr = (struct cmsghdr*) &cmsg_buf[0];
+
+    if (fd >= 0) {
+        cmsg_hdr->cmsg_level = SOL_SOCKET;
+        cmsg_hdr->cmsg_type = SCM_RIGHTS;
+        cmsg_hdr->cmsg_len = CMSG_LEN(sizeof(fd));
+
+        memcpy(CMSG_DATA(cmsg_hdr), &fd, sizeof(fd));
+
+        msg_hdr.msg_control = cmsg_hdr;
+        msg_hdr.msg_controllen = CMSG_SPACE(sizeof(fd));
+    }
+
+    if (sendmsg(chan->sock, &msg_hdr, 0) < 0) {
+        perror("cannot send message");
+
+        if (fd >= 0) {
+            close(fd);
+        }
+
+        return -1;
+    }
+
+    if (fd >= 0) {
+        close(fd);
+    }
+
+    return 0;
+}
+
+/**
  * @brief transmit data over the channel which may include a large buffer
  * @param hdr message header to transmit
  * @param n Size of the optional buffer or zero if no buffer should be sent. Multiple of 8.
@@ -151,55 +201,10 @@ static int channel_send(channel* chan, msg_header hdr, size_t n, const void* buf
         munmap(shm, n);
     }
 
-    struct msghdr msg_hdr = {
-        .msg_name = &chan->conn_addr,
-        .msg_namelen = sizeof(chan->conn_addr),
-        .msg_iov = &(struct iovec) {
-            .iov_base = &hdr,
-            .iov_len = sizeof(hdr)
-        },
-        .msg_iovlen = 1,
-    };
-
-    uint8_t cmsg_buf[CMSG_SPACE(sizeof(mem_fd))];
-    struct cmsghdr* cmsg_hdr = (struct cmsghdr*) &cmsg_buf[0];
-
-    if (n > 0) {
-        cmsg_hdr->cmsg_level = SOL_SOCKET;
-        cmsg_hdr->cmsg_type = SCM_RIGHTS;
-        cmsg_hdr->cmsg_len = CMSG_LEN(sizeof(mem_fd));
-
-        memcpy(CMSG_DATA(cmsg_hdr), &mem_fd, sizeof(mem_fd));
-
-        msg_hdr.msg_control = cmsg_hdr;
-        msg_hdr.msg_controllen = CMSG_SPACE(sizeof(mem_fd));
-    }
-
-    if (sendmsg(chan->sock, &msg_hdr, 0) < 0) {
-        perror("cannot send message");
-
-        if (mem_fd >= 0) {
-            close(mem_fd);
-        }
-
-        return -1;
-    }
-
-    if (mem_fd >= 0) {
-        close(mem_fd);
-    }
-
-    return 0;
+    return channel_send_fd(chan, hdr, mem_fd);
 }
 
-/**
- * @brief receive data over the channel which may include a large buffer
- * @param out_hdr destination to write received header to
- * @param buf destination to write pointer to optional buffer to or NULL
- * @param out_n destination to write size of received optional buffer to or NULL
- * @returns 0 on success or a negative value on failure
- */
-static int channel_recv(channel* chan, msg_header *out_hdr, void** out_buf, size_t* out_n) {
+static int channel_recv_fd(channel* chan, msg_header* out_hdr, int* out_fd) {
     struct msghdr msg_hdr = {
         .msg_name = &chan->conn_addr,
         .msg_namelen = sizeof(chan->conn_addr),
@@ -219,8 +224,10 @@ static int channel_recv(channel* chan, msg_header *out_hdr, void** out_buf, size
     cmsg_hdr->cmsg_type = SCM_RIGHTS;
     cmsg_hdr->cmsg_len = CMSG_LEN(sizeof(mem_fd));
 
-    msg_hdr.msg_control = cmsg_hdr;
-    msg_hdr.msg_controllen = CMSG_SPACE(sizeof(mem_fd));
+    if (out_fd != NULL) {
+        msg_hdr.msg_control = cmsg_hdr;
+        msg_hdr.msg_controllen = CMSG_SPACE(sizeof(mem_fd));
+    }
 
     if (recvmsg(chan->sock, &msg_hdr, 0) < 0) {
         perror("cannot receive message");
@@ -228,8 +235,38 @@ static int channel_recv(channel* chan, msg_header *out_hdr, void** out_buf, size
     }
 
     if (msg_hdr.msg_controllen > 0) {
-        memcpy(&mem_fd, CMSG_DATA(cmsg_hdr), sizeof(mem_fd));
+        memcpy(out_fd, CMSG_DATA(cmsg_hdr), sizeof(*out_fd));
+    } else {
+        if (out_fd) {
+            *out_fd = -1;
+        }
+    }
 
+    return 0;
+}
+
+/**
+ * @brief receive data over the channel which may include a large buffer
+ * @param out_hdr destination to write received header to
+ * @param buf destination to write pointer to optional buffer to or NULL
+ * @param out_n destination to write size of received optional buffer to or NULL
+ * @returns 0 on success or a negative value on failure
+ */
+static int channel_recv(channel* chan, msg_header *out_hdr, void** out_buf, size_t* out_n) {
+    int mem_fd = -1;
+    int res;
+
+    if (out_buf) {
+        res = channel_recv_fd(chan, out_hdr, &mem_fd);
+    } else {
+        res = channel_recv_fd(chan, out_hdr, NULL);
+    }
+
+    if (res < 0) {
+        return res;
+    }
+
+    if (mem_fd > 0) {
         struct stat stat_buf;
 
         if (fstat(mem_fd, &stat_buf) < 0) {
@@ -256,6 +293,14 @@ static int channel_recv(channel* chan, msg_header *out_hdr, void** out_buf, size
             *out_n = mem_sz;
         } else {
             munmap(buf, mem_sz);
+        }
+    } else {
+        if (out_buf) {
+            *out_buf = NULL;
+        }
+
+        if (out_n) {
+            *out_n = 0;
         }
     }
 
