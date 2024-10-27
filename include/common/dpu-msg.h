@@ -31,6 +31,7 @@ typedef enum msg_type {
     MSG_ACK = 0x40,
     MSG_INVALID,
     MSG_PONG,
+    MSG_ACK_COPY,
 } msg_type;
 
 /**
