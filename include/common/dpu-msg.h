@@ -34,6 +34,24 @@ typedef enum msg_type {
     MSG_ACK_COPY,
 } msg_type;
 
+enum {
+    MSG_ID_ROUTER = 0xFFD,
+    MSG_ID_CLIENT = 0xFFE,
+    MSG_ID_BROADCAST = 0xFFF
+};
+
+static inline uint16_t msg_get_id_for(uint8_t rank, uint8_t dpu) {
+    return (uint16_t) rank << 6 | (dpu & 0x3F);
+}
+
+static inline uint8_t msg_rank_from_id(uint16_t id) {
+    return id >> 6;
+}
+
+static inline uint8_t msg_dpu_from_id(uint16_t id) {
+    return id & 0x3F;
+}
+
 /**
  * [0-6]    Message Type
  * [7]      Broadcast Flag
@@ -41,18 +59,13 @@ typedef enum msg_type {
  * [20-31]  Receiver ID
  */
 typedef struct msg_header_param {
-    uint32_t type : 7,
-             bcast : 1,
+    uint32_t type : 8,
              sender_id : 12,
              receiver_id : 12;
 } msg_header_param;
 
 static inline msg_type msg_get_type(msg_header_param p) {
     return p.type;
-}
-
-static inline bool msg_get_bcast(msg_header_param p) {
-    return p.bcast;
 }
 
 static inline uint16_t msg_get_sender_id(msg_header_param p) {
