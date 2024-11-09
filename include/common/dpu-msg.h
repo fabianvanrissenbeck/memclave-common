@@ -93,16 +93,7 @@ typedef struct msg_header {
         aes_block key;
         struct {
             aes_block key;
-            union {
-                // we use the lowest two bytes for the dpu_id
-                // these are never used within the nonce, because
-                // aes_ccm only supports nonces up to 13 bytes
-                aes_block nonce;
-                struct {
-                    uint8_t pad[14];
-                    uint16_t dpu_id;
-                };
-            };
+            aes_block nonce;
             aes_block otp;
         } change_key;
         /**
