@@ -88,6 +88,8 @@ typedef struct msg_header {
     uint64_t mac;
     /** optional data which is encrypted (via CTR- or CCM-mode) */
     union {
+        /** included in some messages of the MSG_ACK specifiying the amount of cycles processing took */
+        uint64_t cycles;
         uint64_t ping;
         aes_block otp;
         aes_block key;
