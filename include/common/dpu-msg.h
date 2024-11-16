@@ -19,6 +19,7 @@ typedef enum msg_type {
     MSG_COPY_ENCRYPT,
     MSG_BEGIN_CLASSIFY,
     MSG_BEGIN_MULTIPLY,
+    MSG_BEGIN_SUM,
 
     // begin client to router issued messages
     MSG_ALLOC_RANKS = 0x30,
@@ -128,6 +129,14 @@ typedef struct msg_header {
             uint16_t rhs_cols;
             uint32_t out_addr;
         } multiply;
+        struct {
+            uint32_t lhs_addr;
+            uint32_t rhs_addr;
+            uint32_t size;
+            uint32_t out_addr;
+            /** 1 if the input values are IEEE-754 floats or 0 if they are signed integers */
+            uint32_t sum_floats;
+        } sum;
         /** payload for router control messages */
         struct {
             union {
