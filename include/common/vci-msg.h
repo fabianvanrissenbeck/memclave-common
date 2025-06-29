@@ -25,24 +25,30 @@ typedef enum vci_msg_type {
     VCI_PRESENT,
     /** response to VCI_PRESENT */
     VCI_IS_PRESENT,
-    /** set up the MUX for host access */
-    VCI_ACQ_MUX,
-    /** set up the MUX for DPU access */
+    /** get the current state of the DPU MUX */
+    VCI_QRY_MUX,
+    /** response to VCI_QRY_MUX */
+    VCI_QRY_RES,
+    /** release control over the MUX and resume computation on the DPU */
     VCI_REL_MUX,
-    /** response to CI_GET_STATUS */
-    VCI_STATUS,
-    /** get the done and fault status */
-    VCI_GET_STATUS,
-    /** recover a potential fault and set the PC to 0 */
-    VCI_RST_DPUS,
 } vci_msg_type;
 
 /** message structure passed over the unix socket */
 typedef struct vci_msg {
     int8_t type;
-    uint8_t ci_nr;
-    uint8_t done_bits;
-    uint8_t fault_bits;
+    union {
+        struct {
+            uint8_t ci_nr;
+            uint8_t done_bits;
+            uint8_t fault_bits;
+        };
+        struct {
+            uint8_t line_nr;
+            uint8_t mask;
+            uint8_t resp;
+        };
+    };
+
     uint32_t rank_nr;
 } vci_msg;
 
@@ -78,14 +84,12 @@ static inline void vci_msg_to_string(vci_msg msg, char buf[120]) {
         "VCI_OK",
         "VCI_PRESENT",
         "VCI_IS_PRESENT",
-        "VCI_ACQ_MUX",
+        "VCI_QRY_MUX",
+        "VCI_QRY_RES",
         "VCI_REL_MUX",
-        "VCI_STATUS",
-        "VCI_GET_STATUS",
-        "VCI_RST_DPUS",
     };
 
-    if (msg.type >= VCI_MSG_ERR && msg.type <= VCI_RST_DPUS) {
+    if (msg.type >= VCI_MSG_ERR && msg.type <= VCI_REL_MUX) {
         snprintf(
             buf, 120,
             "{ .type = %s, .ci_nr = %u, .done_bits = %02x, .fault_bits = %02x, .rank_nr = %02u }",
