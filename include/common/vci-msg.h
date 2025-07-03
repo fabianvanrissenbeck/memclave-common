@@ -36,26 +36,16 @@ typedef enum vci_msg_type {
 /** message structure passed over the unix socket */
 typedef struct vci_msg {
     int8_t type;
-    union {
-        struct {
-            uint8_t ci_nr;
-            uint8_t done_bits;
-            uint8_t fault_bits;
-        };
-        struct {
-            uint8_t line_nr;
-            uint8_t mask;
-            uint8_t resp;
-        };
-    };
-
+    uint8_t n_faulted;
+    uint8_t n_running;
+    uint8_t _pad;
     uint32_t rank_nr;
 } vci_msg;
 
 _Static_assert(sizeof(vci_msg) == 8, "ci_msg struct packed incorrectly");
-_Static_assert(offsetof(vci_msg, ci_nr) == 1, "ci_msg incorrectly ordered");
-_Static_assert(offsetof(vci_msg, done_bits) == 2, "ci_msg incorrectly ordered");
-_Static_assert(offsetof(vci_msg, fault_bits) == 3, "ci_msg incorrectly ordered");
+_Static_assert(offsetof(vci_msg, n_faulted) == 1, "ci_msg incorrectly ordered");
+_Static_assert(offsetof(vci_msg, n_running) == 2, "ci_msg incorrectly ordered");
+_Static_assert(offsetof(vci_msg, _pad) == 3, "ci_msg incorrectly ordered");
 _Static_assert(offsetof(vci_msg, rank_nr) == 4, "ci_msg incorrectly ordered");
 
 static inline uint64_t vci_msg_to_qword(vci_msg msg) {
@@ -89,17 +79,21 @@ static inline void vci_msg_to_string(vci_msg msg, char buf[120]) {
         "VCI_REL_MUX",
     };
 
-    if (msg.type >= VCI_MSG_ERR && msg.type <= VCI_REL_MUX) {
+    if (msg.type == VCI_QRY_RES) {
         snprintf(
             buf, 120,
-            "{ .type = %s, .ci_nr = %u, .done_bits = %02x, .fault_bits = %02x, .rank_nr = %02u }",
-            type_to_string[msg.type - VCI_MSG_ERR], msg.ci_nr, msg.done_bits, msg.fault_bits, msg.rank_nr
+            "{ .type = %s, .n_faulted = %u, .n_done = %u, .rank_nr = %02u }",
+            type_to_string[msg.type - VCI_MSG_ERR], msg.n_faulted, msg.n_running, msg.rank_nr
+        );
+    } else if (msg.type >= VCI_MSG_ERR && msg.type <= VCI_REL_MUX) {
+        snprintf(
+            buf, 120,
+            "{ .type = %s, .rank_nr = %02u }", type_to_string[msg.type - VCI_MSG_ERR], msg.rank_nr
         );
     } else {
         snprintf(
             buf, 120,
-            "{ .type = %d, .ci_nr = %u, .done_bits = %02x, .fault_bits = %02x, .rank_nr = %02u }",
-            msg.type, msg.ci_nr, msg.done_bits, msg.fault_bits, msg.rank_nr
+            "{ .type = %02x, .rank_nr = %02u }", (uint8_t) msg.type, msg.rank_nr
         );
     }
 }
